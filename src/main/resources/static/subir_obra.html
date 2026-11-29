@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Subir Obra - Painting Competition</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+    <header style="display: grid; grid-template-columns: 1fr auto 1fr; align-items: center;">
+        <div id="infoUsuario" style="display: flex; align-items: center; gap: 10px;"></div>
+        <h1 style="margin: 0; text-align: center;">Painting Competition</h1>
+        <div id="accionSesion" style="text-align: right;">
+            <a href="index.html">Inicio</a>
+        </div>
+    </header>
+
+    <main>
+        <div class="card-subida-pintor">
+            <div class="subida-encabezado">
+                <h2>Upload and Encrypt Artwork</h2>
+            </div>
+
+            <form id="obraForm">
+                <div class="campo-form">
+                    <label for="nombrePintor">Painter Username:</label>
+                    <input type="text" id="nombrePintor" class="input-readonly-pintor" required readonly>
+                </div>
+
+                <div class="campo-form">
+                    <label for="tituloObra">Artwork Title:</label>
+                    <input type="text" id="tituloObra" placeholder="Inserta el nombre de tu obra" required>
+                </div>
+
+                <div class="campo-form">
+                    <label for="archivoImagen">Select Digital Painting:</label>
+                    <input type="file" id="archivoImagen" class="input-archivo-pintor" accept="image/*" required>
+                </div>
+
+                <button type="submit" id="btnProcesar" class="btn-subir-obra">Encrypt & Submit Artwork</button>
+            </form>
+
+            <div id="mensajeAlerta"></div>
+        </div>
+    </main>
+
+    <script>
+        const sesionPintor = sessionStorage.getItem('usuarioActivo');
+        if (sesionPintor) {
+            const datosUsr = JSON.parse(sesionPintor);
+            document.getElementById('nombrePintor').value = datosUsr.nombre_usuario;
+
+            const infoUsuario = document.getElementById('infoUsuario');
+            infoUsuario.innerHTML = `
+            <div class="contenedor-icono-usuario">
+                <img src="user.svg" id="iconoUsuarioBtn" alt="Usuario" width="44" height="44" style="cursor: pointer;">
+                <ul id="menuDesplegableUsuario" class="menu-usuario">
+                    <li id="opSubirArchivo">Subir archivo</li>
+                    <li id="opSalirSesion">Cerrar sesion</li>
+                </ul>
+            </div>
+            <div>
+                <div><strong>${datosUsr.nombre_usuario}</strong></div>
+                <div>${datosUsr.rol}</div>
+            </div>
+        `;
+
+            const iconoUsuarioBtn = document.getElementById('iconoUsuarioBtn');
+            const menuDesplegableUsuario = document.getElementById('menuDesplegableUsuario');
+
+            iconoUsuarioBtn.addEventListener('click', function (e) {
+                e.stopPropagation();
+                menuDesplegableUsuario.classList.toggle('abierto');
+            });
+
+            document.addEventListener('click', function (e) {
+                if (!menuDesplegableUsuario.contains(e.target)) {
+                    menuDesplegableUsuario.classList.remove('abierto');
+                }
+            });
+
+            document.getElementById('opSubirArchivo').addEventListener('click', function () {
+                window.location.href = 'subir_obra.html';
+            });
+
+            document.getElementById('opSalirSesion').addEventListener('click', function () {
+                sessionStorage.removeItem('usuarioActivo');
+                window.location.href = 'index.html';
+            });
+        }
+
+        document.getElementById('obraForm').addEventListener('submit', async function (e) {
+            e.preventDefault();
+
+            const btn = document.getElementById('btnProcesar');
+            const alerta = document.getElementById('mensajeAlerta');
+
+            btn.disabled = true;
+            btn.textContent = "Procesando cifrado...";
+
+            alerta.style.display = "none";
+            alerta.className = "";
+
+            const formData = new FormData();
+            formData.append('pintor', document.getElementById('nombrePintor').value.trim());
+            formData.append('titulo', document.getElementById('tituloObra').value.trim());
+            formData.append('imagen', document.getElementById('archivoImagen').files[0]);
+
+            try {
+                const response = await fetch('/api/obras/cifrar-integrante1', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                const result = await response.json();
+
+                if (response.ok) {
+                    alert("La obra ha sido cifrada y registrada exitosamente.");
+
+                    document.getElementById('obraForm').reset();
+                    document.getElementById('nombrePintor').value = JSON.parse(sesionPintor).nombre_usuario;
+                } else {
+                    throw new Error(result.error || "Error desconocido en el servidor");
+                }
+            } catch (error) {
+                alerta.className = "alerta-error";
+                alerta.style.display = "block";
+                alerta.innerHTML = `<strong>¡Ups! Ocurrió un problema:</strong><br>${error.message}`;
+            } finally {
+                btn.disabled = false;
+                btn.textContent = "Encrypt & Submit Artwork";
+            }
+        });
+    </script>
+
+</body>
+
+</html>

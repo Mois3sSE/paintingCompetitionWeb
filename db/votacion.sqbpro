@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8"?><sqlb_project><db path="votacion.db" readonly="0" foreign_keys="1" case_sensitive_like="0" temp_store="0" wal_autocheckpoint="1000" synchronous="2"/><attached/><window><main_tabs open="structure browser pragmas query" current="3"/></window><tab_structure><column_width id="0" width="300"/><column_width id="1" width="0"/><column_width id="2" width="100"/><column_width id="3" width="1895"/><column_width id="4" width="0"/><expanded_item id="0" parent="1"/><expanded_item id="1" parent="1"/><expanded_item id="2" parent="1"/><expanded_item id="3" parent="1"/></tab_structure><tab_browse><table title="ACTAS_EVALUACION" custom_title="0" dock_id="5" table="4,16:mainACTAS_EVALUACION"/><dock_state state="000000ff00000000fd00000001000000020000038a00000249fc0100000005fb000000160064006f0063006b00420072006f00770073006500310100000000ffffffff0000000000000000fb000000160064006f0063006b00420072006f00770073006500320100000000ffffffff0000000000000000fb000000160064006f0063006b00420072006f007700730065003301000000000000038a0000000000000000fb000000160064006f0063006b00420072006f007700730065003401000000000000038a0000000000000000fb000000160064006f0063006b00420072006f00770073006500350100000000ffffffff0000011700ffffff000002980000000000000004000000040000000800000008fc00000000"/><default_encoding codec=""/><browse_table_settings/></tab_browse><tab_sql><sql name="SQL 1*">-- Habilitar el uso de llaves foráneas en SQLite
+PRAGMA foreign_keys = ON;
+
+CREATE TABLE USUARIOS (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    nombre_usuario TEXT UNIQUE NOT NULL,
+    rol TEXT NOT NULL,
+    password_hash TEXT NOT NULL,
+    fecha_creacion TEXT NOT NULL
+);
+
+CREATE TABLE LLAVES_EC (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    usuario_id INTEGER UNIQUE NOT NULL,
+    llave_publica TEXT NOT NULL,
+    FOREIGN KEY (usuario_id) REFERENCES USUARIOS(id)
+);
+
+CREATE TABLE LLAVES_RSA (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    usuario_id INTEGER UNIQUE NOT NULL,
+    llave_publica TEXT NOT NULL,
+    FOREIGN KEY (usuario_id) REFERENCES USUARIOS(id)
+);
+
+CREATE TABLE OBRAS (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    titulo TEXT NOT NULL,
+    autor_id INTEGER NOT NULL,
+    nombre_archivo_original TEXT NOT NULL,
+    ruta_imagen_cifrada TEXT NOT NULL,
+    firma_ecdsa_pintor TEXT NOT NULL,
+    fecha_registro TEXT NOT NULL,
+    FOREIGN KEY (autor_id) REFERENCES USUARIOS(id)
+);
+
+CREATE TABLE ACTAS_EVALUACION (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    obra_id INTEGER NOT NULL,
+    juez_id INTEGER NOT NULL,
+    estrellas INTEGER NOT NULL,
+    comentario TEXT,
+    fecha_evaluacion TEXT NOT NULL,
+    FOREIGN KEY (obra_id) REFERENCES OBRAS(id),
+    FOREIGN KEY (juez_id) REFERENCES USUARIOS(id)
+);
+
+CREATE TABLE ARTEFACTOS_CHAUM (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    acta_id INTEGER UNIQUE NOT NULL,
+    voto_cegado_b64 TEXT NOT NULL,
+    firma_ciega_presidente_b64 TEXT NOT NULL,
+    firma_descegada_b64 TEXT NOT NULL,
+    FOREIGN KEY (acta_id) REFERENCES ACTAS_EVALUACION(id)
+);
+
+CREATE TABLE RESULTADOS_CONCURSO (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    obra_id INTEGER UNIQUE NOT NULL,
+    promedio REAL NOT NULL,
+    lugar_ranking INTEGER NOT NULL,
+    FOREIGN KEY (obra_id) REFERENCES OBRAS(id)
+);</sql><current_tab id="0"/></tab_sql></sqlb_project>

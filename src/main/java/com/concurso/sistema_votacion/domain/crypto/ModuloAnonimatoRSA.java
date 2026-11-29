@@ -146,7 +146,7 @@ public class ModuloAnonimatoRSA implements AnonimatoRSAPort {
             RSAKeyParameters llavePublicaBC = new RSAKeyParameters(false,
                     clavePublicaRSA.getModulus(),
                     clavePublicaRSA.getPublicExponent());
-                    
+
             RSAEngine motorRSA = new RSAEngine();
             motorRSA.init(true, llavePublicaBC);
             byte[] mensajeRecuperado = motorRSA.processBlock(firmaDescegada, 0, firmaDescegada.length);
@@ -231,16 +231,6 @@ public class ModuloAnonimatoRSA implements AnonimatoRSAPort {
         return (RSAPrivateKey) kf.generatePrivate(spec);
     }
 
-    /**
-     * Genera y guarda las llaves RSA exclusivamente para el presidente en
-     * "claves_usuario/presidente" con los nombres:
-     * - "nombrePresidente_RSA_pub.txt" para la llave pública
-     * - "nombrePresidente_RSA_priv.txt" para la llave privada
-     *
-     * @param nombrePresidente Nombre de usuario del presidente
-     * @return Par de llaves RSA generado
-     * @throws Exception Si ocurre un error de E/S o criptográfico
-     */
     public KeyPair generarYGuardarLlavesRSAPresidente(String nombrePresidente) throws Exception {
         KeyPair par = generarParLlavesRSA();
         Path dirPresidente = Paths.get("claves_usuario", "presidente");
@@ -253,4 +243,3 @@ public class ModuloAnonimatoRSA implements AnonimatoRSAPort {
         return par;
     }
 }
-

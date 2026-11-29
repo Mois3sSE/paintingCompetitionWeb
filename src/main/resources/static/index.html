@@ -5,6 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Painting Competition</title>
+    <link rel="stylesheet" href="style.css">
 </head>
 
 <body>
@@ -13,7 +14,7 @@
         <h1 style="margin: 0; text-align: center;">Painting Competition</h1>
         <div style="text-align: right;">
             <span id="accionUsuario"></span>
-            <span id="accionSesion"><a href="logIn.html">iniciar sesion</a></span>
+            <span id="accionSesion"><a href="logIn.html">Iniciar Sesion</a></span>
         </div>
     </header>
 
@@ -26,30 +27,68 @@
                 towns. By participating, you not only showcase your artistic talent but also directly
                 support the education of hundreds of children.
             </p>
-            <h2>Evaluation Process</h2>
             <p>
-                The competition will be evaluated by a three-member jury. Each judge will rate the
-                paintings from one to three stars (1 star = not good enough, 2 stars = good, 3 stars
-                = outstanding) and provide comments to justify their decision.
-                To guarantee maximum transparency and fairness, the chairman of the jury will validate
-                every evaluation using a blind signature, ensuring the votes are legitimate without
-                seeing their actual content. At the end of the competition, all evaluations will
-                be publicly disclosed and verified.
-                The three artists with the most stars will be crowned our winners!
+                We believe that creativity has the power to transform communities. Every digital brushstroke
+                submitted to this gallery helps provide notebooks, drawing kits, textbooks, and essential learning
+                materials to rural classrooms that need them most. Whether you specialize in conceptual illustration,
+                digital oil, abstract expressionism, or modern landscape art, this platform is your stage to inspire
+                change while competing alongside passionate artists.
             </p>
-            <h2>Requirements to Participate</h2>
             <p>
-            <ul>
-                <li>Registration and Consent: Complete the official registration and sign a consent
-                    form authorizing the storage and publication of your digital artwork.</li>
-
-                <li>Artwork Encryption: You must encipher your digital painting file before submitting
-                    it to the system to guarantee its integrity.</li>
-
-                <li>Secure Key Exchange: Share the encrypted file with the jury and securely transmit
-                    the decryption key through our platform.</li>
-            </ul>
+                To protect the intellectual property of every participant and ensure an impartial contest, our
+                platform integrates state-of-the-art cryptographic security—keeping your original artwork encrypted,
+                verifying authorship through digital signatures, and guaranteeing anonymous, tamper-proof jury
+                evaluations from start to finish.
             </p>
+
+            <div class="lista-desplegable">
+                <details class="item-desplegable">
+                    <summary>Evaluation Process</summary>
+                    <div class="contenido-desplegable">
+                        <p>
+                            The competition will be evaluated by a three-member jury. Each judge will rate the
+                            paintings from one to three stars (1 star = not good enough, 2 stars = good, 3 stars
+                            = outstanding) and provide comments to justify their decision.
+                            To guarantee maximum transparency and fairness, the chairman of the jury will validate
+                            every evaluation using a blind signature, ensuring the votes are legitimate without
+                            seeing their actual content. At the end of the competition, all evaluations will
+                            be publicly disclosed and verified.
+                            The three artists with the most stars will be crowned our winners!
+                        </p>
+                    </div>
+                </details>
+
+                <details class="item-desplegable">
+                    <summary>Requirements to Participate</summary>
+                    <div class="contenido-desplegable">
+                        <ul>
+                            <li>Registration and Consent: Complete the official registration and sign a consent
+                                form authorizing the storage and publication of your digital artwork.</li>
+
+                            <li>Artwork Encryption: You must encipher your digital painting file before submitting
+                                it to the system to guarantee its integrity.</li>
+
+                            <li>Secure Key Exchange: Share the encrypted file with the jury and securely transmit
+                                the decryption key through our platform.</li>
+                        </ul>
+                    </div>
+                </details>
+
+                <details class="item-desplegable">
+                    <summary>About us</summary>
+                    <div class="contenido-desplegable">
+                        <p>The people who developed this program are:</p>
+                        <ul>
+                            <li>Arevalo Villanueva Eduardo</li>
+                            <li>Diaz Presa Angel Aaron</li>
+                            <li>Sandoval Espinoza Moises</li>
+                        </ul>
+                    </div>
+                </details>
+            </div>
+
+            <div id="contenedorSubida"></div>
+
         </section>
     </main>
 
@@ -61,30 +100,112 @@
             const accionSesion = document.getElementById('accionSesion');
             const accionUsuario = document.getElementById('accionUsuario');
 
+            let opcionesMenuHTML = '';
+            if (usuario.rol === 'PRESIDENTE') {
+                opcionesMenuHTML = `
+                    <ul id="menuDesplegableUsuario" class="menu-usuario">
+                        <li id="opFirmaCiegas">Firma a ciegas</li>
+                        <li id="opResultados">Resultados del concurso</li>
+                        <li id="opSalirSesion">Salir de la sesion</li>
+                    </ul>
+                `;
+            } else if (usuario.rol === 'JUEZ') {
+                opcionesMenuHTML = `
+                    <ul id="menuDesplegableUsuario" class="menu-usuario">
+                        <li id="opObrasRegistradas">Obras Registradas</li>
+                        <li id="opVerificacionECDSA">Verificacion de la firma ECDSA</li>
+                        <li id="opMisVotos">Mis votos</li>
+                        <li id="opSalirSesion">Cerrar sesion</li>
+                    </ul>
+                `;
+            } else if (usuario.rol && usuario.rol.toUpperCase() === 'PINTOR') {
+                opcionesMenuHTML = `
+                    <ul id="menuDesplegableUsuario" class="menu-usuario">
+                        <li id="opSubirArchivo">Subir archivo</li>
+                        <li id="opSalirSesion">Cerrar sesion</li>
+                    </ul>
+                `;
+            }
+
             infoUsuario.innerHTML = `
-                <img src="user.svg" alt="Usuario" width="40" height="40">
+                <div class="contenedor-icono-usuario">
+                    <img src="user.svg" id="iconoUsuarioBtn" alt="Usuario" width="44" height="44" style="cursor: pointer;">
+                    ${opcionesMenuHTML}
+                </div>
                 <div>
                     <div><strong>${usuario.nombre_usuario}</strong></div>
                     <div>${usuario.rol}</div>
                 </div>
             `;
 
-            if (usuario.rol === 'PRESIDENTE') {
-                accionUsuario.innerHTML = `
-                    <a href="firma_a_ciegas.html" style="margin-right: 15px;">acciones presidente</a>
-                `;
+            const iconoUsuarioBtn = document.getElementById('iconoUsuarioBtn');
+            const menuDesplegableUsuario = document.getElementById('menuDesplegableUsuario');
+
+            if (iconoUsuarioBtn && menuDesplegableUsuario) {
+                iconoUsuarioBtn.addEventListener('click', function (e) {
+                    e.stopPropagation();
+                    menuDesplegableUsuario.classList.toggle('abierto');
+                });
+
+                document.addEventListener('click', function (e) {
+                    if (!menuDesplegableUsuario.contains(e.target)) {
+                        menuDesplegableUsuario.classList.remove('abierto');
+                    }
+                });
+
+                const opFirmaCiegas = document.getElementById('opFirmaCiegas');
+                const opResultados = document.getElementById('opResultados');
+                const opObrasRegistradas = document.getElementById('opObrasRegistradas');
+                const opVerificacionECDSA = document.getElementById('opVerificacionECDSA');
+                const opMisVotos = document.getElementById('opMisVotos');
+                const opSubirArchivo = document.getElementById('opSubirArchivo');
+                const opSalirSesion = document.getElementById('opSalirSesion');
+
+                if (opFirmaCiegas) {
+                    opFirmaCiegas.addEventListener('click', function () {
+                        window.location.href = 'firma_a_ciegas.html';
+                    });
+                }
+
+                if (opResultados) {
+                    opResultados.addEventListener('click', function () {
+                        window.location.href = 'Resultados.html';
+                    });
+                }
+
+                if (opObrasRegistradas) {
+                    opObrasRegistradas.addEventListener('click', function () {
+                        window.location.href = 'juez.html';
+                    });
+                }
+
+                if (opVerificacionECDSA) {
+                    opVerificacionECDSA.addEventListener('click', function () {
+                        window.location.href = 'juez.html';
+                    });
+                }
+
+                if (opMisVotos) {
+                    opMisVotos.addEventListener('click', function () {
+                        window.location.href = 'juez.html';
+                    });
+                }
+
+                if (opSubirArchivo) {
+                    opSubirArchivo.addEventListener('click', function () {
+                        window.location.href = 'subir_obra.html';
+                    });
+                }
+
+                if (opSalirSesion) {
+                    opSalirSesion.addEventListener('click', function () {
+                        sessionStorage.removeItem('usuarioActivo');
+                        window.location.href = 'index.html';
+                    });
+                }
             }
 
-            accionSesion.innerHTML = `
-                <a href="index.html" id="btnCerrarSesion" style="margin-right: 15px;">cerrar sesion</a>
-                <a href="logIn.html">iniciar sesion</a>
-            `;
-
-            document.getElementById('btnCerrarSesion').addEventListener('click', function (e) {
-                e.preventDefault();
-                sessionStorage.removeItem('usuarioActivo');
-                window.location.href = 'index.html';
-            });
+            accionSesion.innerHTML = '';
         }
     </script>
 </body>
