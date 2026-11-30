@@ -139,6 +139,7 @@ public class ModuloConfidencialidadAES {
                 pstmtInsert.setString(3, nombreImagenOriginal);
                 pstmtInsert.setString(4, nombreArchivoSalida);
                 pstmtInsert.setString(5, firmaECDSA); // Firma ECDSA del pintor
+                pstmtInsert.setString(6, java.time.LocalDate.now().toString());
                 pstmtInsert.executeUpdate();
             }
             System.out.println("[DB] Registro de la obra guardado exitosamente en la tabla OBRAS.");
