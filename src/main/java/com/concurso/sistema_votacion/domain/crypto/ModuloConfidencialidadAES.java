@@ -38,7 +38,8 @@ public class ModuloConfidencialidadAES {
         this.registroECDSAPort = registroECDSAPort;
     }
 
-    public Map<String, Object> procesarObraIntegrante1(String nombrePintor, String tituloObra, byte[] imagenBytes, String nombreImagenOriginal) throws Exception {
+    public Map<String, Object> procesarObraIntegrante1(String nombrePintor, String tituloObra, byte[] imagenBytes,
+            String nombreImagenOriginal) throws Exception {
         Map<String, Object> logConsola = new HashMap<>();
 
         System.out.println("GENERACIÓN DE LLAVE AES (ACUERDO DE CLAVES ECDH CON EL SISTEMA)");
@@ -49,7 +50,7 @@ public class ModuloConfidencialidadAES {
         String carpetaPintor = nombrePintor.trim().replaceAll("\s+", "_");
         String rutaPrivPintor = "claves_usuarios/Pintores/" + carpetaPintor + "/" + carpetaPintor + "_priv.pem";
         String rutaPubSistema = "clave_sistema/pub_sist.pem";
-        
+
         PrivateKey privPintor = cargarLlavePrivadaEC(rutaPrivPintor);
         PublicKey pubSistema = cargarLlavePublicaEC(rutaPubSistema);
 
@@ -74,23 +75,25 @@ public class ModuloConfidencialidadAES {
         // 4. Cifrado Autenticado (AES-GCM)
         System.out.println("\nCIFRADO AUTENTICADO DE IMAGEN / OBRA (AES-GCM)");
         System.out.println("==============================================================");
-        
+
         Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
         byte[] iv = new byte[12];
         SecureRandom.getInstanceStrong().nextBytes(iv); // IV aleatorio de 12 bytes
         GCMParameterSpec gcmSpec = new GCMParameterSpec(128, iv); // Tag de autenticación de 128 bits
-        
+
         cipher.init(Cipher.ENCRYPT_MODE, aesKey, gcmSpec);
         byte[] payloadCifrado = cipher.doFinal(imagenBytes);
 
         // 5. Concatenar IV + Payload Cifrado y guardar en archivo físico
-        String nombreArchivoSalida = "imagenes/imagen_Cifrado_" + carpetaPintor + "_" + System.currentTimeMillis() + ".png";
+        String nombreArchivoSalida = "imagenes/imagen_Cifrado_" + carpetaPintor + "_" + System.currentTimeMillis()
+                + ".png";
         File dirImagenes = new File("imagenes");
-        if(!dirImagenes.exists()) dirImagenes.mkdirs();
-        
+        if (!dirImagenes.exists())
+            dirImagenes.mkdirs();
+
         try (FileOutputStream fos = new FileOutputStream(nombreArchivoSalida)) {
-            fos.write(iv); 
-            fos.write(payloadCifrado); 
+            fos.write(iv);
+            fos.write(payloadCifrado);
         }
 
         System.out.println("==============================================================");
@@ -100,19 +103,22 @@ public class ModuloConfidencialidadAES {
         System.out.println("IV generado (12 bytes):      " + Base64.getEncoder().encodeToString(iv));
         System.out.println("Tag de autenticación:        " + Base64.getEncoder().encodeToString(cipher.getIV()));
         System.out.println("Tamaño de payload cifrado:   " + payloadCifrado.length + " bytes");
-        System.out.println("Archivo cifrado exportado:   " + nombreArchivoSalida + " (total: " + (iv.length + payloadCifrado.length) + " bytes)");
+        System.out.println("Archivo cifrado exportado:   " + nombreArchivoSalida + " (total: "
+                + (iv.length + payloadCifrado.length) + " bytes)");
         System.out.println("Verificación de Integridad:  VÁLIDA [OK]");
 
-        // El pintor firma la obra cifrada (IV + cifrado) con su llave privada (SHA256withECDSA)
+        // El pintor firma la obra cifrada (IV + cifrado) con su llave privada
+        // (SHA256withECDSA)
         byte[] obraCifrada = Files.readAllBytes(new File(nombreArchivoSalida).toPath());
         String firmaECDSA = Base64.getEncoder().encodeToString(registroECDSAPort.firmarECDSA(obraCifrada, privPintor));
         System.out.println("Firma ECDSA del pintor:      " + firmaECDSA);
 
         // 6. Registrar en la base de datos SQLite (Tabla OBRAS)
-       String urlDb = "jdbc:sqlite:db/votacion.db";
+        String urlDb = "jdbc:sqlite:db/votacion.db";
         try (Connection conn = DriverManager.getConnection(urlDb)) {
             int autorId = -1;
-            try (PreparedStatement pstmtUser = conn.prepareStatement("SELECT id FROM USUARIOS WHERE nombre_usuario = ?")) {
+            try (PreparedStatement pstmtUser = conn
+                    .prepareStatement("SELECT id FROM USUARIOS WHERE nombre_usuario = ?")) {
                 pstmtUser.setString(1, nombrePintor);
                 ResultSet rs = pstmtUser.executeQuery();
                 if (rs.next()) {
@@ -124,7 +130,8 @@ public class ModuloConfidencialidadAES {
                 throw new Exception("No se encontró el ID del usuario pintor en la base de datos.");
             }
 
-            // CORRECCIÓN: Agregamos "firma_ecdsa_pintor" con un valor temporal para cumplir el NOT NULL de la BD
+            // CORRECCIÓN: Agregamos "firma_ecdsa_pintor" con un valor temporal para cumplir
+            // el NOT NULL de la BD
             String sqlInsert = "INSERT INTO OBRAS (titulo, autor_id, nombre_archivo_original, ruta_imagen_cifrada, firma_ecdsa_pintor, fecha_registro) VALUES (?, ?, ?, ?, ?, ?)";
             try (PreparedStatement pstmtInsert = conn.prepareStatement(sqlInsert)) {
                 pstmtInsert.setString(1, tituloObra);
@@ -132,7 +139,6 @@ public class ModuloConfidencialidadAES {
                 pstmtInsert.setString(3, nombreImagenOriginal);
                 pstmtInsert.setString(4, nombreArchivoSalida);
                 pstmtInsert.setString(5, firmaECDSA); // Firma ECDSA del pintor
-                pstmtInsert.setString(6, LocalDateTime.now().toString());
                 pstmtInsert.executeUpdate();
             }
             System.out.println("[DB] Registro de la obra guardado exitosamente en la tabla OBRAS.");
@@ -144,7 +150,8 @@ public class ModuloConfidencialidadAES {
         return logConsola;
     }
 
-    // Descifrado para el juez: d_sistema * Q_pintor = d_pintor * Q_sistema (mismo secreto ECDH -> misma llave AES)
+    // Descifrado para el juez: d_sistema * Q_pintor = d_pintor * Q_sistema (mismo
+    // secreto ECDH -> misma llave AES)
     public byte[] descifrarObra(byte[] obraCifrada, String llavePublicaPintorB64) throws Exception {
         PrivateKey privSistema = cargarLlavePrivadaEC("clave_sistema/priv_sist.pem");
         PublicKey pubPintor = KeyFactory.getInstance("EC")
@@ -153,7 +160,8 @@ public class ModuloConfidencialidadAES {
         KeyAgreement keyAgreement = KeyAgreement.getInstance("ECDH");
         keyAgreement.init(privSistema);
         keyAgreement.doPhase(pubPintor, true);
-        SecretKeySpec aesKey = new SecretKeySpec(MessageDigest.getInstance("SHA-256").digest(keyAgreement.generateSecret()), "AES");
+        SecretKeySpec aesKey = new SecretKeySpec(
+                MessageDigest.getInstance("SHA-256").digest(keyAgreement.generateSecret()), "AES");
 
         // Los primeros 12 bytes son el IV; el resto es el cifrado + tag de 128 bits
         Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
@@ -164,8 +172,8 @@ public class ModuloConfidencialidadAES {
     private PrivateKey cargarLlavePrivadaEC(String path) throws Exception {
         String keyContent = new String(Files.readAllBytes(new File(path).toPath()));
         keyContent = keyContent.replaceAll("-----BEGIN PRIVATE KEY-----", "")
-                               .replaceAll("-----END PRIVATE KEY-----", "")
-                               .replaceAll("\\s+", "");
+                .replaceAll("-----END PRIVATE KEY-----", "")
+                .replaceAll("\\s+", "");
         byte[] keyBytes = Base64.getDecoder().decode(keyContent);
         return KeyFactory.getInstance("EC").generatePrivate(new PKCS8EncodedKeySpec(keyBytes));
     }
@@ -173,8 +181,8 @@ public class ModuloConfidencialidadAES {
     private PublicKey cargarLlavePublicaEC(String path) throws Exception {
         String keyContent = new String(Files.readAllBytes(new File(path).toPath()));
         keyContent = keyContent.replaceAll("-----BEGIN PUBLIC KEY-----", "")
-                               .replaceAll("-----END PUBLIC KEY-----", "")
-                               .replaceAll("\\s+", "");
+                .replaceAll("-----END PUBLIC KEY-----", "")
+                .replaceAll("\\s+", "");
         byte[] keyBytes = Base64.getDecoder().decode(keyContent);
         return KeyFactory.getInstance("EC").generatePublic(new X509EncodedKeySpec(keyBytes));
     }

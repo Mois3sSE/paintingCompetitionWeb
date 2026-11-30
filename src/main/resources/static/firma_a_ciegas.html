@@ -5,44 +5,40 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Painting Competition - Firma a Ciegas</title>
-    <style>
-        #tablaObrasJueces tr {
-            cursor: pointer;
-        }
-
-        #tablaObrasJueces tr.seleccionada {
-            background-color: #aed6f1;
-            font-weight: bold;
-        }
-    </style>
+    <link rel="stylesheet" href="style.css">
 </head>
 
 <body>
     <header style="display: grid; grid-template-columns: 1fr auto 1fr; align-items: center;">
         <div id="infoUsuario" style="display: flex; align-items: center; gap: 10px;"></div>
         <h1 style="margin: 0; text-align: center;">Painting Competition</h1>
-        <div style="text-align: right;">
-            <a href="index.html">inicio</a>
+        <div id="accionSesion" style="text-align: right;">
+            <a href="index.html">Inicio</a>
         </div>
     </header>
 
     <main>
-        <section>
-            <h2>Acciones Presidente - Firma a Ciegas</h2>
-            <div>
-                <button type="button" id="btnCargarLlave">Cargar llave privada</button>
+        <section class="panel-contenido">
+            <h2>Firma a Ciegas</h2>
+            <div class="barra-acciones">
+                <button type="button" id="btnCargarLlave" class="btn-accion">Cargar llave privada</button>
                 <input type="file" id="inputLlavePrivada" accept=".pem,.txt" style="display: none;">
-                <p id="nombreArchivoSeleccionado"></p>
+                <p id="nombreArchivoSeleccionado" class="texto-archivo"></p>
             </div>
 
-            <div style="margin-bottom: 10px;">
-                <input type="text" id="inputFiltroTabla" placeholder="Buscar por obra o juez...">
-                <label style="margin-left: 10px;">
+            <div class="barra-filtro">
+                <input type="text" id="inputFiltroTabla" class="input-filtro" placeholder="Buscar por obra o juez...">
+                <select id="selectFiltroEstado" class="input-filtro" style="min-width: 210px;">
+                    <option value="TODOS">Todos los estados</option>
+                    <option value="PENDIENTES">Faltan por firmar</option>
+                    <option value="FIRMADOS">Ya firmados</option>
+                </select>
+                <label class="label-checkbox">
                     <input type="checkbox" id="chkSeleccionarTodo"> Seleccionar todo
                 </label>
             </div>
 
-            <table border="1" cellpadding="8" cellspacing="0">
+            <table class="tabla-datos">
                 <thead>
                     <tr>
                         <th>Nombre Obra</th>
@@ -54,8 +50,8 @@
                 </tbody>
             </table>
 
-            <div id="contenedorFirmar" style="margin-top: 15px; display: none;">
-                <button type="button" id="btnFirmar">Firmar</button>
+            <div id="contenedorFirmar" style="margin-top: 18px; display: none;">
+                <button type="button" id="btnFirmar" class="btn-accion btn-naranja">Firmar</button>
             </div>
             <p id="mensajeFirma" style="font-weight: bold;"></p>
         </section>
@@ -72,13 +68,67 @@
         if (sesionGuardada) {
             const usuario = JSON.parse(sesionGuardada);
             const infoUsuario = document.getElementById('infoUsuario');
+
+            let opcionesMenuHTML = '';
+            if (usuario.rol === 'PRESIDENTE') {
+                opcionesMenuHTML = `
+                    <ul id="menuDesplegableUsuario" class="menu-usuario">
+                        <li id="opFirmaCiegas">Firma a ciegas</li>
+                        <li id="opResultados">Resultados del concurso</li>
+                        <li id="opSalirSesion">Salir de la sesion</li>
+                    </ul>
+                `;
+            }
+
             infoUsuario.innerHTML = `
-                <img src="user.svg" alt="Usuario" width="40" height="40">
+                <div class="contenedor-icono-usuario">
+                    <img src="user.svg" id="iconoUsuarioBtn" alt="Usuario" width="44" height="44" style="cursor: pointer;">
+                    ${opcionesMenuHTML}
+                </div>
                 <div>
                     <div><strong>${usuario.nombre_usuario}</strong></div>
                     <div>${usuario.rol}</div>
                 </div>
             `;
+
+            const iconoUsuarioBtn = document.getElementById('iconoUsuarioBtn');
+            const menuDesplegableUsuario = document.getElementById('menuDesplegableUsuario');
+
+            if (iconoUsuarioBtn && menuDesplegableUsuario) {
+                iconoUsuarioBtn.addEventListener('click', function (e) {
+                    e.stopPropagation();
+                    menuDesplegableUsuario.classList.toggle('abierto');
+                });
+
+                document.addEventListener('click', function (e) {
+                    if (!menuDesplegableUsuario.contains(e.target)) {
+                        menuDesplegableUsuario.classList.remove('abierto');
+                    }
+                });
+
+                const opFirmaCiegas = document.getElementById('opFirmaCiegas');
+                const opResultados = document.getElementById('opResultados');
+                const opSalirSesion = document.getElementById('opSalirSesion');
+
+                if (opFirmaCiegas) {
+                    opFirmaCiegas.addEventListener('click', function () {
+                        window.location.href = 'firma_a_ciegas.html';
+                    });
+                }
+
+                if (opResultados) {
+                    opResultados.addEventListener('click', function () {
+                        window.location.href = 'Resultados.html';
+                    });
+                }
+
+                if (opSalirSesion) {
+                    opSalirSesion.addEventListener('click', function () {
+                        sessionStorage.removeItem('usuarioActivo');
+                        window.location.href = 'index.html';
+                    });
+                }
+            }
         }
 
         const btnCargarLlave = document.getElementById('btnCargarLlave');
@@ -96,6 +146,7 @@
         });
 
         const inputFiltroTabla = document.getElementById('inputFiltroTabla');
+        const selectFiltroEstado = document.getElementById('selectFiltroEstado');
         const chkSeleccionarTodo = document.getElementById('chkSeleccionarTodo');
         const tablaObrasJueces = document.getElementById('tablaObrasJueces');
         const contenedorFirmar = document.getElementById('contenedorFirmar');
@@ -158,6 +209,7 @@
                 }
                 tablaObrasJueces.appendChild(fila);
             }
+            aplicarFiltrosTabla();
         }
 
         btnFirmar.addEventListener('click', async function () {
@@ -178,18 +230,6 @@
             actualizarVisibilidadBotonFirmar();
         });
 
-        document.getElementById('btnResultados').addEventListener('click', async function () {
-            const r = await (await fetch('/api/chaum/resultados')).json();
-            let texto = 'LUGAR | OBRA | PROMEDIO | VOTOS VERIFICADOS\n';
-            for (const obra of r.ranking) {
-                texto += obra.lugar + ' | ' + obra.titulo + ' | ' + obra.promedio.toFixed(2) + ' | ' + obra.votos + '\n';
-            }
-            for (const obra of r.vulnerados) {
-                texto += '[ALERTA] VOTO VULNERADO en la obra: ' + obra.titulo + '\n';
-            }
-            document.getElementById('resultados').textContent = texto;
-        });
-
         cargarVotos();
 
         document.addEventListener('click', function (e) {
@@ -201,23 +241,42 @@
             }
         });
 
-        inputFiltroTabla.addEventListener('input', function () {
+        function aplicarFiltrosTabla() {
             const textoBusqueda = inputFiltroTabla.value.toLowerCase().trim();
+            const filtroEstado = selectFiltroEstado.value;
             const filas = tablaObrasJueces.getElementsByTagName('tr');
 
             for (let i = 0; i < filas.length; i++) {
                 const celdas = filas[i].getElementsByTagName('td');
-                if (celdas.length >= 2) {
+                if (celdas.length >= 3) {
                     const nombreObra = celdas[0].textContent.toLowerCase();
                     const nombreJuez = celdas[1].textContent.toLowerCase();
+                    const estado = celdas[2].textContent.toUpperCase().trim();
 
-                    if (nombreObra.includes(textoBusqueda) || nombreJuez.includes(textoBusqueda)) {
+                    const coincideTexto = nombreObra.includes(textoBusqueda) || nombreJuez.includes(textoBusqueda);
+                    let coincideEstado = true;
+
+                    if (filtroEstado === 'PENDIENTES') {
+                        coincideEstado = (estado === 'PENDIENTE DE FIRMA');
+                    } else if (filtroEstado === 'FIRMADOS') {
+                        coincideEstado = (estado === 'FIRMADO' || estado === 'DESCEGADO');
+                    }
+
+                    if (coincideTexto && coincideEstado) {
                         filas[i].style.display = '';
                     } else {
                         filas[i].style.display = 'none';
+                        filas[i].classList.remove('seleccionada');
                     }
                 }
             }
+            actualizarVisibilidadBotonFirmar();
+        }
+
+        inputFiltroTabla.addEventListener('input', aplicarFiltrosTabla);
+        selectFiltroEstado.addEventListener('change', function () {
+            chkSeleccionarTodo.checked = false;
+            aplicarFiltrosTabla();
         });
     </script>
 </body>

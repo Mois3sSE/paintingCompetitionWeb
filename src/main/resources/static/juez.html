@@ -5,19 +5,22 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Painting Competition - Panel del Juez</title>
+    <link rel="stylesheet" href="style.css">
 </head>
 
 <body>
-    <header>
-        <h1>Panel del Juez</h1>
-        <p id="infoUsuario"></p>
-        <a href="index.html">inicio</a>
+    <header style="display: grid; grid-template-columns: 1fr auto 1fr; align-items: center;">
+        <div id="infoUsuario" style="display: flex; align-items: center; gap: 10px;"></div>
+        <h1 style="margin: 0; text-align: center;">Painting Competition</h1>
+        <div id="accionSesion" style="text-align: right;">
+            <a href="index.html">Inicio</a>
+        </div>
     </header>
 
     <main>
-        <section>
+        <section id="secObrasRegistradas" class="panel-contenido">
             <h2>Obras registradas</h2>
-            <table border="1">
+            <table class="tabla-datos">
                 <thead>
                     <tr>
                         <th>ID</th>
@@ -30,33 +33,40 @@
                 </thead>
                 <tbody id="tablaObras"></tbody>
             </table>
-            <p id="mensajeError" style="color: red;"></p>
+            <p id="mensajeError" style="color: #c0392b; font-weight: bold;"></p>
         </section>
 
-        <section>
+        <section id="secVerificacionECDSA" class="panel-contenido" style="margin-top: 30px;">
             <h2>Verificación de la firma ECDSA </h2>
             <h3 id="resultadoTitulo"></h3>
-            <pre id="resultadoVerificacion"></pre>
+            <pre id="resultadoVerificacion" class="bloque-resultados"></pre>
         </section>
 
-        <section id="seccionEvaluar" style="display: none;">
+        <section id="seccionEvaluar" class="panel-contenido" style="display: none; margin-top: 30px;">
             <h2>Imagen descifrada (Integrante 1) y voto cegado (Integrante 3)</h2>
-            <img id="imagenObra" alt="Obra descifrada" style="max-width: 400px;"><br><br>
-            <label for="estrellas">Estrellas:</label>
-            <select id="estrellas">
-                <option value="1">1 - no es suficientemente buena</option>
-                <option value="2">2 - buena</option>
-                <option value="3">3 - sobresaliente</option>
-            </select><br>
-            <label for="comentario">Comentario:</label><br>
-            <textarea id="comentario" rows="3" cols="50"></textarea><br>
-            <button type="button" id="btnVotar">Enviar voto cegado al presidente</button>
-            <p id="mensajeVoto"></p>
+            <div style="text-align: center; margin-bottom: 18px;">
+                <img id="imagenObra" alt="Obra descifrada"
+                    style="max-width: 420px; border: 3px solid #00508a; border-radius: 10px;">
+            </div>
+            <div class="campo-form">
+                <label for="estrellas">Estrellas:</label>
+                <select id="estrellas">
+                    <option value="1">1 - no es suficientemente buena</option>
+                    <option value="2">2 - buena</option>
+                    <option value="3">3 - sobresaliente</option>
+                </select>
+            </div>
+            <div class="campo-form">
+                <label for="comentario">Comentario:</label>
+                <textarea id="comentario" rows="3" cols="50"></textarea>
+            </div>
+            <button type="button" id="btnVotar" class="btn-accion btn-naranja">Enviar voto cegado al presidente</button>
+            <p id="mensajeVoto" style="font-weight: bold;"></p>
         </section>
 
-        <section>
+        <section id="secMisVotos" class="panel-contenido" style="margin-top: 30px;">
             <h2>Mis votos (firma a ciegas de Chaum)</h2>
-            <table border="1">
+            <table class="tabla-datos">
                 <thead>
                     <tr>
                         <th>Acta</th>
@@ -68,7 +78,7 @@
                 </thead>
                 <tbody id="tablaVotos"></tbody>
             </table>
-            <p id="mensajeDescegar"></p>
+            <p id="mensajeDescegar" style="font-weight: bold;"></p>
         </section>
     </main>
 
@@ -78,7 +88,57 @@
             alert('Debe iniciar sesión como JUEZ.');
             window.location.href = 'logIn.html';
         }
-        document.getElementById('infoUsuario').textContent = 'Juez: ' + sesion.nombre_usuario;
+
+        const infoUsuario = document.getElementById('infoUsuario');
+        infoUsuario.innerHTML = `
+            <div class="contenedor-icono-usuario">
+                <img src="user.svg" id="iconoUsuarioBtn" alt="Usuario" width="44" height="44" style="cursor: pointer;">
+                <ul id="menuDesplegableUsuario" class="menu-usuario">
+                    <li id="opObrasRegistradas">Obras Registradas</li>
+                    <li id="opVerificacionECDSA">Verificacion de la firma ECDSA</li>
+                    <li id="opMisVotos">Mis votos</li>
+                    <li id="opSalirSesion">Cerrar sesion</li>
+                </ul>
+            </div>
+            <div>
+                <div><strong>${sesion.nombre_usuario}</strong></div>
+                <div>${sesion.rol}</div>
+            </div>
+        `;
+
+        const iconoUsuarioBtn = document.getElementById('iconoUsuarioBtn');
+        const menuDesplegableUsuario = document.getElementById('menuDesplegableUsuario');
+
+        iconoUsuarioBtn.addEventListener('click', function (e) {
+            e.stopPropagation();
+            menuDesplegableUsuario.classList.toggle('abierto');
+        });
+
+        document.addEventListener('click', function (e) {
+            if (!menuDesplegableUsuario.contains(e.target)) {
+                menuDesplegableUsuario.classList.remove('abierto');
+            }
+        });
+
+        document.getElementById('opObrasRegistradas').addEventListener('click', function () {
+            document.getElementById('secObrasRegistradas').scrollIntoView({ behavior: 'smooth' });
+            menuDesplegableUsuario.classList.remove('abierto');
+        });
+
+        document.getElementById('opVerificacionECDSA').addEventListener('click', function () {
+            document.getElementById('secVerificacionECDSA').scrollIntoView({ behavior: 'smooth' });
+            menuDesplegableUsuario.classList.remove('abierto');
+        });
+
+        document.getElementById('opMisVotos').addEventListener('click', function () {
+            document.getElementById('secMisVotos').scrollIntoView({ behavior: 'smooth' });
+            menuDesplegableUsuario.classList.remove('abierto');
+        });
+
+        document.getElementById('opSalirSesion').addEventListener('click', function () {
+            sessionStorage.removeItem('usuarioActivo');
+            window.location.href = 'index.html';
+        });
 
         async function cargarObras() {
             const respuesta = await fetch('/api/obras/juez/' + sesion.id);
@@ -98,6 +158,7 @@
                 }
                 const boton = document.createElement('button');
                 boton.textContent = 'Verificar firma';
+                boton.className = 'btn-accion';
                 boton.addEventListener('click', () => verificarFirma(obra.id));
                 const celdaAccion = document.createElement('td');
                 celdaAccion.appendChild(boton);
@@ -170,6 +231,7 @@
                 if (voto.estado === 'FIRMADO') {
                     const boton = document.createElement('button');
                     boton.textContent = 'Descegar y verificar';
+                    boton.className = 'btn-accion btn-naranja';
                     boton.addEventListener('click', async () => {
                         const respuesta = await fetch('/api/chaum/descegar/' + voto.actaId + '?usuarioId=' + sesion.id, { method: 'POST' });
                         document.getElementById('mensajeDescegar').textContent = (await respuesta.json()).mensaje;
