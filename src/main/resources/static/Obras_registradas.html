@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Painting Competition - Obras Registradas</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+    <header style="display: grid; grid-template-columns: 1fr auto 1fr; align-items: center;">
+        <div id="infoUsuario" style="display: flex; align-items: center; gap: 10px;"></div>
+        <h1 style="margin: 0; text-align: center;">Painting Competition</h1>
+        <div id="accionSesion" style="text-align: right;">
+            <a href="index.html">Inicio</a>
+        </div>
+    </header>
+
+    <main>
+        <section id="secObrasRegistradas" class="panel-contenido">
+            <h2>Obras registradas</h2>
+            <table class="tabla-datos">
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Título</th>
+                        <th>Autor</th>
+                        <th>Archivo original</th>
+                        <th>Fecha de registro</th>
+                        <th>Acción</th>
+                    </tr>
+                </thead>
+                <tbody id="tablaObras"></tbody>
+            </table>
+            <p id="mensajeError" style="color: #c0392b; font-weight: bold;"></p>
+        </section>
+    </main>
+
+    <script>
+        const sesion = JSON.parse(sessionStorage.getItem('usuarioActivo') || 'null');
+        if (!sesion || sesion.rol !== 'JUEZ') {
+            alert('Debe iniciar sesión como JUEZ.');
+            window.location.href = 'logIn.html';
+        }
+
+        const infoUsuario = document.getElementById('infoUsuario');
+        infoUsuario.innerHTML = `
+            <div class="contenedor-icono-usuario">
+                <img src="user.svg" id="iconoUsuarioBtn" alt="Usuario" width="44" height="44" style="cursor: pointer;">
+                <ul id="menuDesplegableUsuario" class="menu-usuario">
+                    <li id="opObrasRegistradas">Obras Registradas</li>
+                    <li id="opVerificacionECDSA">Verificacion de la firma ECDSA</li>
+                    <li id="opMisVotos">Mis votos</li>
+                    <li id="opSalirSesion">Cerrar sesion</li>
+                </ul>
+            </div>
+            <div>
+                <div><strong>${sesion.nombre_usuario}</strong></div>
+                <div>${sesion.rol}</div>
+            </div>
+        `;
+
+        const iconoUsuarioBtn = document.getElementById('iconoUsuarioBtn');
+        const menuDesplegableUsuario = document.getElementById('menuDesplegableUsuario');
+
+        iconoUsuarioBtn.addEventListener('click', function (e) {
+            e.stopPropagation();
+            menuDesplegableUsuario.classList.toggle('abierto');
+        });
+
+        document.addEventListener('click', function (e) {
+            if (!menuDesplegableUsuario.contains(e.target)) {
+                menuDesplegableUsuario.classList.remove('abierto');
+            }
+        });
+
+        document.getElementById('opObrasRegistradas').addEventListener('click', function () {
+            window.location.href = 'Obras_registradas.html';
+        });
+
+        document.getElementById('opVerificacionECDSA').addEventListener('click', function () {
+            window.location.href = 'Verificacion_firmas_ECDSA.html';
+        });
+
+        document.getElementById('opMisVotos').addEventListener('click', function () {
+            window.location.href = 'Votos_juez.html';
+        });
+
+        document.getElementById('opSalirSesion').addEventListener('click', function () {
+            sessionStorage.removeItem('usuarioActivo');
+            window.location.href = 'index.html';
+        });
+
+        async function cargarObras() {
+            const respuesta = await fetch('/api/obras/juez/' + sesion.id);
+            const obras = await respuesta.json();
+            if (!respuesta.ok) {
+                document.getElementById('mensajeError').textContent = obras.mensaje;
+                return;
+            }
+            const tabla = document.getElementById('tablaObras');
+            tabla.innerHTML = '';
+            for (const obra of obras) {
+                const fila = document.createElement('tr');
+                const fechaLimpia = obra.fecha ? String(obra.fecha).substring(0, 10) : '';
+                for (const valor of [obra.id, obra.titulo, obra.autor, obra.archivo, fechaLimpia]) {
+                    const celda = document.createElement('td');
+                    celda.textContent = valor;
+                    fila.appendChild(celda);
+                }
+                const boton = document.createElement('button');
+                boton.textContent = 'Verificar firma';
+                boton.className = 'btn-accion';
+                boton.addEventListener('click', () => {
+                    sessionStorage.setItem('obraVerificarId', String(obra.id));
+                    window.location.href = 'Verificacion_firmas_ECDSA.html?obraId=' + obra.id;
+                });
+                const celdaAccion = document.createElement('td');
+                celdaAccion.appendChild(boton);
+                fila.appendChild(celdaAccion);
+                tabla.appendChild(fila);
+            }
+        }
+
+        cargarObras();
+    </script>
+</body>
+
+</html>

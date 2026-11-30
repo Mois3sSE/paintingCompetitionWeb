@@ -1,1 +1,159 @@
+<!DOCTYPE html>
+<html lang="es">
 
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Painting Competition - Resultados del Concurso</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+    <header style="display: grid; grid-template-columns: 1fr auto 1fr; align-items: center;">
+        <div id="infoUsuario" style="display: flex; align-items: center; gap: 10px;"></div>
+        <h1 style="margin: 0; text-align: center;">Painting Competition</h1>
+        <div id="accionSesion" style="text-align: right;">
+            <a href="index.html">Inicio</a>
+        </div>
+    </header>
+
+    <main>
+        <section class="panel-contenido">
+            <h2>Resultados del concurso</h2>
+            <div class="barra-acciones">
+                <button type="button" id="btnResultados" class="btn-accion">Calcular resultados</button>
+            </div>
+
+            <table id="contenedorTablaResultados" class="tabla-datos">
+                <thead>
+                    <tr>
+                        <th>Lugar</th>
+                        <th>Obra</th>
+                        <th>Promedio</th>
+                        <th>Votos verificados</th>
+                    </tr>
+                </thead>
+                <tbody id="tablaResultados">
+                </tbody>
+            </table>
+
+            <div id="alertaVulnerados" class="alerta-error"
+                style="margin-top: 18px; display: none; padding: 14px 18px; border-radius: 8px; font-weight: bold;">
+            </div>
+        </section>
+    </main>
+
+    <script>
+        const sesionGuardada = sessionStorage.getItem('usuarioActivo');
+        if (sesionGuardada) {
+            const usuario = JSON.parse(sesionGuardada);
+            const infoUsuario = document.getElementById('infoUsuario');
+
+            let opcionesMenuHTML = '';
+            if (usuario.rol === 'PRESIDENTE') {
+                opcionesMenuHTML = `
+                    <ul id="menuDesplegableUsuario" class="menu-usuario">
+                        <li id="opFirmaCiegas">Firma a ciegas</li>
+                        <li id="opResultados">Resultados del concurso</li>
+                        <li id="opSalirSesion">Salir de la sesion</li>
+                    </ul>
+                `;
+            }
+
+            infoUsuario.innerHTML = `
+                <div class="contenedor-icono-usuario">
+                    <img src="user.svg" id="iconoUsuarioBtn" alt="Usuario" width="44" height="44" style="cursor: pointer;">
+                    ${opcionesMenuHTML}
+                </div>
+                <div>
+                    <div><strong>${usuario.nombre_usuario}</strong></div>
+                    <div>${usuario.rol}</div>
+                </div>
+            `;
+
+            const iconoUsuarioBtn = document.getElementById('iconoUsuarioBtn');
+            const menuDesplegableUsuario = document.getElementById('menuDesplegableUsuario');
+
+            if (iconoUsuarioBtn && menuDesplegableUsuario) {
+                iconoUsuarioBtn.addEventListener('click', function (e) {
+                    e.stopPropagation();
+                    menuDesplegableUsuario.classList.toggle('abierto');
+                });
+
+                document.addEventListener('click', function (e) {
+                    if (!menuDesplegableUsuario.contains(e.target)) {
+                        menuDesplegableUsuario.classList.remove('abierto');
+                    }
+                });
+
+                const opFirmaCiegas = document.getElementById('opFirmaCiegas');
+                const opResultados = document.getElementById('opResultados');
+                const opSalirSesion = document.getElementById('opSalirSesion');
+
+                if (opFirmaCiegas) {
+                    opFirmaCiegas.addEventListener('click', function () {
+                        window.location.href = 'firma_a_ciegas.html';
+                    });
+                }
+
+                if (opResultados) {
+                    opResultados.addEventListener('click', function () {
+                        window.location.href = 'Resultados.html';
+                    });
+                }
+
+                if (opSalirSesion) {
+                    opSalirSesion.addEventListener('click', function () {
+                        sessionStorage.removeItem('usuarioActivo');
+                        window.location.href = 'index.html';
+                    });
+                }
+            }
+        }
+
+        document.getElementById('btnResultados').addEventListener('click', async function () {
+            const r = await (await fetch('/api/chaum/resultados')).json();
+            const contenedorTabla = document.getElementById('contenedorTablaResultados');
+            const tablaResultados = document.getElementById('tablaResultados');
+            const alertaVulnerados = document.getElementById('alertaVulnerados');
+
+            tablaResultados.innerHTML = '';
+            alertaVulnerados.style.display = 'none';
+            alertaVulnerados.innerHTML = '';
+
+            if (r.vulnerados && r.vulnerados.length > 0) {
+                contenedorTabla.style.display = 'none';
+                alertaVulnerados.style.display = 'block';
+                alertaVulnerados.innerHTML = r.vulnerados
+                    .map(obra => '[ALERTA] VOTO VULNERADO en la obra: ' + obra.titulo)
+                    .join('<br>');
+                return;
+            }
+
+            contenedorTabla.style.display = 'table';
+
+            if (!r.ranking || r.ranking.length === 0) {
+                const filaVacia = document.createElement('tr');
+                const celdaVacia = document.createElement('td');
+                celdaVacia.colSpan = 4;
+                celdaVacia.style.textAlign = 'center';
+                celdaVacia.textContent = 'No hay resultados disponibles todavía.';
+                filaVacia.appendChild(celdaVacia);
+                tablaResultados.appendChild(filaVacia);
+            } else {
+                for (const obra of r.ranking) {
+                    const fila = document.createElement('tr');
+                    const valores = [obra.lugar, obra.titulo, obra.promedio.toFixed(2), obra.votos];
+                    for (const valor of valores) {
+                        const celda = document.createElement('td');
+                        celda.textContent = valor;
+                        fila.appendChild(celda);
+                    }
+                    tablaResultados.appendChild(fila);
+                }
+            }
+        });
+    </script>
+</body>
+
+</html>

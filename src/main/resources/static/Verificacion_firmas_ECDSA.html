@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Painting Competition - Verificación de Firmas ECDSA</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+    <header style="display: grid; grid-template-columns: 1fr auto 1fr; align-items: center;">
+        <div id="infoUsuario" style="display: flex; align-items: center; gap: 10px;"></div>
+        <h1 style="margin: 0; text-align: center;">Painting Competition</h1>
+        <div id="accionSesion" style="text-align: right;">
+            <a href="index.html">Inicio</a>
+        </div>
+    </header>
+
+    <main>
+        <section id="secVerificacionECDSA" class="panel-contenido">
+            <h2>Verificación de la firma ECDSA</h2>
+            <div class="campo-form" style="max-width: 480px;">
+                <label for="selectObraVerificar">Seleccionar obra a verificar:</label>
+                <div style="display: flex; gap: 10px;">
+                    <select id="selectObraVerificar" style="flex: 1;"></select>
+                    <button type="button" id="btnVerificarSeleccionada" class="btn-accion">Verificar firma</button>
+                </div>
+            </div>
+            <h3 id="resultadoTitulo"></h3>
+            <pre id="resultadoVerificacion" class="bloque-resultados"></pre>
+        </section>
+
+        <section id="seccionEvaluar" class="panel-contenido" style="display: none; margin-top: 30px;">
+            <h2>Imagen descifrada y voto cegado</h2>
+            <div style="text-align: center; margin-bottom: 18px;">
+                <img id="imagenObra" alt="Obra descifrada"
+                    style="max-width: 420px; border: 3px solid #00508a; border-radius: 10px;">
+            </div>
+            <div class="campo-form">
+                <label for="estrellas">Estrellas:</label>
+                <select id="estrellas">
+                    <option value="1">1 - no es suficientemente buena</option>
+                    <option value="2">2 - buena</option>
+                    <option value="3">3 - sobresaliente</option>
+                </select>
+            </div>
+            <div class="campo-form">
+                <label for="comentario">Comentario:</label>
+                <textarea id="comentario" rows="3" cols="50"></textarea>
+            </div>
+            <button type="button" id="btnVotar" class="btn-accion btn-naranja">Enviar voto cegado al presidente</button>
+            <p id="mensajeVoto" style="font-weight: bold;"></p>
+        </section>
+    </main>
+
+    <script>
+        const sesion = JSON.parse(sessionStorage.getItem('usuarioActivo') || 'null');
+        if (!sesion || sesion.rol !== 'JUEZ') {
+            alert('Debe iniciar sesión como JUEZ.');
+            window.location.href = 'logIn.html';
+        }
+
+        const infoUsuario = document.getElementById('infoUsuario');
+        infoUsuario.innerHTML = `
+            <div class="contenedor-icono-usuario">
+                <img src="user.svg" id="iconoUsuarioBtn" alt="Usuario" width="44" height="44" style="cursor: pointer;">
+                <ul id="menuDesplegableUsuario" class="menu-usuario">
+                    <li id="opObrasRegistradas">Obras Registradas</li>
+                    <li id="opVerificacionECDSA">Verificacion de la firma ECDSA</li>
+                    <li id="opMisVotos">Mis votos</li>
+                    <li id="opSalirSesion">Cerrar sesion</li>
+                </ul>
+            </div>
+            <div>
+                <div><strong>${sesion.nombre_usuario}</strong></div>
+                <div>${sesion.rol}</div>
+            </div>
+        `;
+
+        const iconoUsuarioBtn = document.getElementById('iconoUsuarioBtn');
+        const menuDesplegableUsuario = document.getElementById('menuDesplegableUsuario');
+
+        iconoUsuarioBtn.addEventListener('click', function (e) {
+            e.stopPropagation();
+            menuDesplegableUsuario.classList.toggle('abierto');
+        });
+
+        document.addEventListener('click', function (e) {
+            if (!menuDesplegableUsuario.contains(e.target)) {
+                menuDesplegableUsuario.classList.remove('abierto');
+            }
+        });
+
+        document.getElementById('opObrasRegistradas').addEventListener('click', function () {
+            window.location.href = 'Obras_registradas.html';
+        });
+
+        document.getElementById('opVerificacionECDSA').addEventListener('click', function () {
+            window.location.href = 'Verificacion_firmas_ECDSA.html';
+        });
+
+        document.getElementById('opMisVotos').addEventListener('click', function () {
+            window.location.href = 'Votos_juez.html';
+        });
+
+        document.getElementById('opSalirSesion').addEventListener('click', function () {
+            sessionStorage.removeItem('usuarioActivo');
+            window.location.href = 'index.html';
+        });
+
+        let obraSeleccionada = null;
+
+        async function cargarSelectorObras() {
+            const respuesta = await fetch('/api/obras/juez/' + sesion.id);
+            const obras = await respuesta.json();
+            const selector = document.getElementById('selectObraVerificar');
+            selector.innerHTML = '';
+
+            if (!respuesta.ok || !Array.isArray(obras) || obras.length === 0) {
+                const opt = document.createElement('option');
+                opt.value = '';
+                opt.textContent = 'Sin obras disponibles';
+                selector.appendChild(opt);
+                return;
+            }
+
+            for (const obra of obras) {
+                const opt = document.createElement('option');
+                opt.value = obra.id;
+                opt.textContent = `${obra.id} - ${obra.titulo} (${obra.autor})`;
+                selector.appendChild(opt);
+            }
+
+            const params = new URLSearchParams(window.location.search);
+            const idInicial = params.get('obraId') || sessionStorage.getItem('obraVerificarId');
+
+            if (idInicial) {
+                selector.value = idInicial;
+                await verificarFirma(idInicial);
+            }
+        }
+
+        document.getElementById('btnVerificarSeleccionada').addEventListener('click', function () {
+            const idElegido = document.getElementById('selectObraVerificar').value;
+            if (idElegido) {
+                sessionStorage.setItem('obraVerificarId', String(idElegido));
+                verificarFirma(idElegido);
+            }
+        });
+
+        async function verificarFirma(obraId) {
+            const titulo = document.getElementById('resultadoTitulo');
+            document.getElementById('seccionEvaluar').style.display = 'none';
+            const respuesta = await fetch('/api/obras/' + obraId + '/verificar-firma?usuarioId=' + sesion.id);
+            const r = await respuesta.json();
+            if (!respuesta.ok) {
+                titulo.textContent = r.mensaje;
+                titulo.style.color = 'red';
+                return;
+            }
+            titulo.textContent = 'RESULTADO: ' + r.resultado;
+            titulo.style.color = r.valida ? 'green' : 'red';
+            document.getElementById('resultadoVerificacion').textContent =
+                'Obra:                     ' + r.titulo + ' (ID ' + obraId + ')\n' +
+                'Pintor:                   ' + r.autor + '\n' +
+                'Archivo cifrado:          ' + r.ruta + '\n' +
+                'Algoritmo:                ' + r.algoritmo + '\n' +
+                'Hash SHA-256:             ' + r.hashSha256 + '\n' +
+                'Firma del pintor (BD):    ' + r.firma + '\n' +
+                'Llave pública (BD):       ' + r.llavePublica + '\n' +
+                '>> ' + r.mensaje + '\n' +
+                'Prueba de integridad (1 byte alterado): ' + (r.alteracionDetectada ? 'alteración DETECTADA [OK]' : '-');
+
+            if (r.valida) {
+                obraSeleccionada = obraId;
+                document.getElementById('imagenObra').src = '/api/obras/' + obraId + '/imagen?usuarioId=' + sesion.id;
+                document.getElementById('estrellas').value = '1';
+                document.getElementById('comentario').value = '';
+                document.getElementById('mensajeVoto').textContent = '';
+                document.getElementById('seccionEvaluar').style.display = 'block';
+            }
+        }
+
+        document.getElementById('btnVotar').addEventListener('click', async function () {
+            const respuesta = await fetch('/api/chaum/votar', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    usuarioId: String(sesion.id),
+                    obraId: String(obraSeleccionada),
+                    estrellas: document.getElementById('estrellas').value,
+                    comentario: document.getElementById('comentario').value
+                })
+            });
+            const datos = await respuesta.json();
+            if (respuesta.ok) {
+                alert('El voto cegado se envió al presidente exitosamente.');
+            } else {
+                alert(datos.mensaje || 'Error al enviar el voto.');
+            }
+        });
+
+        cargarSelectorObras();
+    </script>
+</body>
+
+</html>
