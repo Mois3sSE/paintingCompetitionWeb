@@ -23,6 +23,17 @@
                 <h2>Upload and Encrypt Artwork</h2>
             </div>
 
+            <div class="descripcion-proceso">
+                <h3>¿Qué pasa al subir la obra?</h3>
+                <ol>
+                    <li><b>Acuerdo de llaves (ECDH):</b> la llave privada del pintor se combina con la llave pública del sistema (d_pintor × Q_sistema) y se obtiene un secreto compartido.</li>
+                    <li><b>Derivación de la llave AES:</b> se calcula el SHA-256 del secreto y se toman 128 bits.</li>
+                    <li><b>Cifrado (AES-128-CTR):</b> la imagen se cifra con un IV aleatorio de 16 bytes; el archivo guardado en <code>imagenes/</code> es IV + imagen cifrada.</li>
+                    <li><b>Firma digital (ECDSA):</b> el pintor firma la obra cifrada con su llave privada (SHA256withECDSA, curva secp256r1). La firma se guarda en la tabla OBRAS.</li>
+                </ol>
+                <p><b>Se usa:</b> ECDH, SHA-256, AES-128-CTR, ECDSA secp256r1, SecureRandom y la base de datos SQLite.</p>
+            </div>
+
             <form id="obraForm">
                 <div class="campo-form">
                     <label for="nombrePintor">Painter Username:</label>
@@ -43,6 +54,7 @@
             </form>
 
             <div id="mensajeAlerta"></div>
+            <pre id="detalleProceso" class="bloque-resultados" style="display: none; white-space: pre-wrap; word-break: break-all;"></pre>
         </div>
     </main>
 
@@ -117,6 +129,23 @@
                 const result = await response.json();
 
                 if (response.ok) {
+                    const detalle = document.getElementById('detalleProceso');
+                    detalle.textContent =
+                        'OBRA CIFRADA, FIRMADA Y REGISTRADA\n' +
+                        '--------------------------------------------------------------\n' +
+                        'Título:                   ' + result.titulo + '\n' +
+                        'Acuerdo de llaves:        ' + result.acuerdoLlaves + '\n' +
+                        'Derivación de llave:      ' + result.derivacionLlave + '\n' +
+                        'Cifrado:                  ' + result.algoritmoCifrado + '\n' +
+                        'IV (16 bytes, Base64):    ' + result.ivBase64 + '\n' +
+                        'Tamaño original:          ' + result.tamanoOriginal + ' bytes\n' +
+                        'Tamaño cifrado (IV+obra): ' + result.tamanoCifrado + ' bytes\n' +
+                        'Archivo cifrado:          ' + result.archivoGenerado + '\n' +
+                        '--------------------------------------------------------------\n' +
+                        'Hash SHA-256 de la obra cifrada:\n' + result.hashSha256 + '\n' +
+                        'Algoritmo de firma:       ' + result.algoritmoFirma + '\n' +
+                        'Firma ECDSA del pintor (guardada en OBRAS):\n' + result.firmaECDSA;
+                    detalle.style.display = 'block';
                     alert("La obra ha sido cifrada y registrada exitosamente.");
 
                     document.getElementById('obraForm').reset();

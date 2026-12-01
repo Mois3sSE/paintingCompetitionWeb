@@ -18,6 +18,7 @@ import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.Base64;
 import java.util.HashMap;
+import java.util.HexFormat;
 import java.util.Map;
 
 import javax.crypto.Cipher;
@@ -146,6 +147,17 @@ public class ModuloConfidencialidadAES {
         logConsola.put("mensaje", "Proceso del Integrante 1 completado y registrado en la BD");
         logConsola.put("archivoGenerado", nombreArchivoSalida);
         logConsola.put("firmaECDSA", firmaECDSA);
+
+        // Detalle del proceso para mostrarlo en la página
+        logConsola.put("titulo", tituloObra);
+        logConsola.put("acuerdoLlaves", "ECDH secp256r1: d_pintor x Q_sistema");
+        logConsola.put("derivacionLlave", "SHA-256 del secreto compartido, truncado a 128 bits");
+        logConsola.put("algoritmoCifrado", "AES-128-CTR (AES/CTR/NoPadding)");
+        logConsola.put("ivBase64", Base64.getEncoder().encodeToString(iv));
+        logConsola.put("tamanoOriginal", imagenBytes.length);
+        logConsola.put("tamanoCifrado", obraCifrada.length);
+        logConsola.put("hashSha256", HexFormat.of().withUpperCase().formatHex(MessageDigest.getInstance("SHA-256").digest(obraCifrada)));
+        logConsola.put("algoritmoFirma", "SHA256withECDSA (curva secp256r1)");
         return logConsola;
     }
 

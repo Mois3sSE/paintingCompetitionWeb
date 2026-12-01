@@ -20,6 +20,16 @@
     <main>
         <section id="secVerificacionECDSA" class="panel-contenido">
             <h2>Verificación de la firma ECDSA</h2>
+            <div class="descripcion-proceso">
+                <h3>¿Qué se hace al verificar la firma?</h3>
+                <ol>
+                    <li>Se lee de la base de datos la <b>firma del pintor</b> (tabla OBRAS) y su <b>llave pública</b> (tabla LLAVES_EC).</li>
+                    <li>Se lee el archivo de la obra cifrada y se calcula su <b>hash SHA-256</b>.</li>
+                    <li>Se verifica la firma con la llave pública (SHA256withECDSA, curva secp256r1): <b>VALIDA</b> o <b>INVALIDA</b>.</li>
+                    <li>Como prueba de integridad, se cambia 1 bit de una copia en memoria y se comprueba que la firma ya no coincide.</li>
+                </ol>
+                <p><b>Garantiza:</b> autenticidad (la obra es del pintor), integridad (nadie la modificó) y no repudio. Solo si es VALIDA se descifra la imagen.</p>
+            </div>
             <div class="campo-form" style="max-width: 480px;">
                 <label for="selectObraVerificar">Seleccionar obra a verificar:</label>
                 <div style="display: flex; gap: 10px;">
@@ -33,6 +43,12 @@
 
         <section id="seccionEvaluar" class="panel-contenido" style="display: none; margin-top: 30px;">
             <h2>Imagen descifrada y voto cegado</h2>
+            <div class="descripcion-proceso">
+                <h3>¿Qué se hace aquí?</h3>
+                <p><b>Descifrado:</b> el sistema combina su llave privada con la llave pública del pintor (d_sistema × Q_pintor). Por ECDH sale el mismo secreto que usó el pintor y, con SHA-256, la misma llave AES-128. Los primeros 16 bytes del archivo son el IV y con AES-128-CTR se recupera la imagen.</p>
+                <p><b>Voto cegado (firma a ciegas de Chaum):</b> el voto se escribe como <code>m = "JUEZ:id|OBRA:id|ESTRELLAS:n"</code>. Se elige un factor secreto aleatorio <i>r</i> y se ciega con la llave pública RSA del presidente: <code>m' = m · r^e mod N</code>. El presidente recibe solo <i>m'</i>, que parecen bytes aleatorios, y no puede ver las estrellas. El factor <i>r</i> se guarda solo con el juez.</p>
+                <p><b>Se usa:</b> ECDH secp256r1, SHA-256, AES-128-CTR y RSA de 3072 bits (Bouncy Castle).</p>
+            </div>
             <div style="text-align: center; margin-bottom: 18px;">
                 <img id="imagenObra" alt="Obra descifrada"
                     style="max-width: 420px; border: 3px solid #00508a; border-radius: 10px;">
@@ -51,6 +67,7 @@
             </div>
             <button type="button" id="btnVotar" class="btn-accion btn-naranja">Enviar voto cegado al presidente</button>
             <p id="mensajeVoto" style="font-weight: bold;"></p>
+            <pre id="detalleVoto" class="bloque-resultados" style="display: none; white-space: pre-wrap; word-break: break-all;"></pre>
         </section>
     </main>
 
@@ -178,11 +195,33 @@
                 document.getElementById('estrellas').value = '1';
                 document.getElementById('comentario').value = '';
                 document.getElementById('mensajeVoto').textContent = '';
+                document.getElementById('detalleVoto').style.display = 'none';
                 document.getElementById('seccionEvaluar').style.display = 'block';
+
+                // Cada juez solo puede calificar una vez cada obra
+                const misVotos = await (await fetch('/api/chaum/votos-juez/' + sesion.id)).json();
+                const votoPrevio = misVotos.find(v => String(v.obraId) === String(obraId));
+                bloquearVoto(votoPrevio
+                    ? 'Ya calificaste esta obra (acta ' + votoPrevio.actaId + ', ' + votoPrevio.estrellas + ' estrella(s)). Solo se puede calificar una vez.'
+                    : null);
             }
         }
 
+        // Deshabilita el formulario de voto cuando la obra ya fue calificada por este juez
+        function bloquearVoto(motivo) {
+            const bloqueado = motivo !== null;
+            document.getElementById('estrellas').disabled = bloqueado;
+            document.getElementById('comentario').disabled = bloqueado;
+            const boton = document.getElementById('btnVotar');
+            boton.disabled = bloqueado;
+            boton.textContent = bloqueado ? 'Obra ya calificada' : 'Enviar voto cegado al presidente';
+            const mensaje = document.getElementById('mensajeVoto');
+            mensaje.textContent = bloqueado ? motivo : '';
+            mensaje.style.color = bloqueado ? '#c0392b' : '';
+        }
+
         document.getElementById('btnVotar').addEventListener('click', async function () {
+            this.disabled = true;   // evita enviar el mismo voto dos veces con doble clic
             const respuesta = await fetch('/api/chaum/votar', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
@@ -195,6 +234,20 @@
             });
             const datos = await respuesta.json();
             if (respuesta.ok) {
+                const detalle = document.getElementById('detalleVoto');
+                detalle.textContent =
+                    'VOTO CEGADO (FIRMA A CIEGAS DE CHAUM)\n' +
+                    '--------------------------------------------------------------\n' +
+                    'Acta:                     ' + datos.actaId + '\n' +
+                    'Voto original m:          ' + datos.mensajeOriginal + '\n' +
+                    'Llave del presidente:     RSA de ' + datos.bitsModulo + ' bits, e = ' + datos.exponentePublico + '\n' +
+                    "Operación:                m' = m · r^e mod N\n" +
+                    "Voto cegado m' (Base64):  " + datos.votoCegado + '\n' +
+                    'Factor secreto r:         guardado solo con el juez en ' + datos.rutaFactorR + '\n' +
+                    ">> El presidente solo recibe m'; no puede ver las estrellas.";
+                detalle.style.display = 'block';
+                bloquearVoto('Voto enviado. ' + datos.mensaje + ' Ya no se puede volver a calificar esta obra.');
+                document.getElementById('mensajeVoto').style.color = '';
                 alert('El voto cegado se envió al presidente exitosamente.');
             } else {
                 alert(datos.mensaje || 'Error al enviar el voto.');

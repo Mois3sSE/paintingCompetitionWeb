@@ -20,6 +20,10 @@
     <main>
         <section id="secObrasRegistradas" class="panel-contenido">
             <h2>Obras registradas</h2>
+            <div class="descripcion-proceso">
+                <h3>¿Qué se muestra aquí?</h3>
+                <p>Las obras que subieron los pintores. Cada obra está guardada <b>cifrada con AES-128-CTR</b> en la carpeta <code>imagenes/</code>, y en la tabla OBRAS se guarda su <b>firma ECDSA</b> (en Base64) junto con el autor y la fecha. Antes de ver una obra, el juez debe verificar su firma con la llave pública del pintor.</p>
+            </div>
             <table class="tabla-datos">
                 <thead>
                     <tr>

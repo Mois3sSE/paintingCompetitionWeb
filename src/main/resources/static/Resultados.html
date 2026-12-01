@@ -20,6 +20,16 @@
     <main>
         <section class="panel-contenido">
             <h2>Resultados del concurso</h2>
+            <div class="descripcion-proceso">
+                <h3>¿Cómo se calculan los resultados?</h3>
+                <ol>
+                    <li>Para cada voto descegado se reconstruye el mensaje <code>m = "JUEZ:id|OBRA:id|ESTRELLAS:n"</code> con los datos del acta.</li>
+                    <li>Se verifica la firma con la llave pública del presidente: <code>s^e mod N == m</code>.</li>
+                    <li>Solo cuentan los votos con firma válida: se suman las estrellas y se saca el <b>promedio</b> de cada obra.</li>
+                    <li>Las obras se ordenan por promedio (más cercano a 3 = primer lugar) y se guardan en RESULTADOS_CONCURSO.</li>
+                </ol>
+                <p><b>Confianza cero:</b> si alguien cambia las estrellas en la base de datos, la firma ya no coincide y aparece la alerta <b>VOTO VULNERADO</b>. <b>Se usa:</b> verificación RSA de 3072 bits.</p>
+            </div>
             <div class="barra-acciones">
                 <button type="button" id="btnResultados" class="btn-accion">Calcular resultados</button>
             </div>

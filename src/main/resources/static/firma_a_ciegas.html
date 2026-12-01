@@ -20,6 +20,15 @@
     <main>
         <section class="panel-contenido">
             <h2>Firma a Ciegas</h2>
+            <div class="descripcion-proceso">
+                <h3>¿Qué hace el presidente aquí?</h3>
+                <ol>
+                    <li>Carga su <b>llave privada RSA</b> (archivo <code>priv_Presidente.pem</code>). Nunca se guarda en la base de datos.</li>
+                    <li>Ve los votos de los jueces <b>cegados</b>: sabe de qué obra y de qué juez son, pero <b>no ve las estrellas</b>.</li>
+                    <li>Al firmar, aplica su llave privada al voto cegado: <code>s' = (m')^d mod N</code>. Así certifica que el voto es legítimo sin conocer su contenido.</li>
+                </ol>
+                <p><b>Se usa:</b> firma a ciegas de David Chaum con RSA de 3072 bits (e = 65537), Bouncy Castle y la tabla ARTEFACTOS_CHAUM.</p>
+            </div>
             <div class="barra-acciones">
                 <button type="button" id="btnCargarLlave" class="btn-accion">Cargar llave privada</button>
                 <input type="file" id="inputLlavePrivada" accept=".pem,.txt" style="display: none;">
@@ -54,6 +63,7 @@
                 <button type="button" id="btnFirmar" class="btn-accion btn-naranja">Firmar</button>
             </div>
             <p id="mensajeFirma" style="font-weight: bold;"></p>
+            <pre id="detalleFirma" class="bloque-resultados" style="display: none; white-space: pre-wrap; word-break: break-all;"></pre>
         </section>
 
 
@@ -171,7 +181,7 @@
             const filas = tablaObrasJueces.getElementsByTagName('tr');
             if (chkSeleccionarTodo.checked) {
                 for (let i = 0; i < filas.length; i++) {
-                    if (filas[i].style.display !== 'none') {
+                    if (filas[i].style.display !== 'none' && !filas[i].dataset.firmada) {
                         filas[i].classList.add('seleccionada');
                     }
                 }
@@ -184,6 +194,11 @@
         tablaObrasJueces.addEventListener('click', function (e) {
             const fila = e.target.closest('tr');
             if (!fila) return;
+            if (fila.dataset.firmada) {
+                deseleccionarTodasLasFilas();
+                mensajeFirma.textContent = 'Ese voto ya fue firmado; cada voto solo se firma una vez.';
+                return;
+            }
 
             chkSeleccionarTodo.checked = false;
             deseleccionarTodasLasFilas();
@@ -198,6 +213,13 @@
             for (const voto of votos) {
                 const fila = document.createElement('tr');
                 fila.dataset.acta = voto.actaId;
+                // Un voto que ya tiene firma ciega no se puede volver a firmar
+                if (voto.estado !== 'PENDIENTE DE FIRMA') {
+                    fila.dataset.firmada = 'si';
+                    fila.style.opacity = '0.55';
+                    fila.style.cursor = 'not-allowed';
+                    fila.title = 'Este voto ya fue firmado; cada voto solo se firma una vez.';
+                }
                 for (const valor of [voto.obra, voto.juez, voto.estado]) {
                     const celda = document.createElement('td');
                     celda.textContent = valor;
@@ -221,7 +243,21 @@
                 datos.append('actas', fila.dataset.acta);
             }
             const respuesta = await fetch('/api/chaum/firmar', { method: 'POST', body: datos });
-            mensajeFirma.textContent = (await respuesta.json()).mensaje;
+            const r = await respuesta.json();
+            mensajeFirma.textContent = r.mensaje;
+            if (respuesta.ok && r.detalles) {
+                const detalle = document.getElementById('detalleFirma');
+                let texto = 'FIRMA A CIEGAS (RSA ' + r.bitsModulo + ' bits)\n' +
+                    "Operación: s' = (m')^d mod N  (el presidente no ve las estrellas)\n" +
+                    '--------------------------------------------------------------\n';
+                for (const d of r.detalles) {
+                    texto += 'Acta ' + d.actaId + '\n' +
+                        "  Voto cegado m':  " + d.votoCegado + '\n' +
+                        "  Firma ciega s':  " + d.firmaCiega + '\n';
+                }
+                detalle.textContent = texto;
+                detalle.style.display = 'block';
+            }
             await cargarVotos();
             actualizarVisibilidadBotonFirmar();
         });

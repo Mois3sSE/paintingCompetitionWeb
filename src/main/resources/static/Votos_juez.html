@@ -20,6 +20,15 @@
     <main>
         <section id="secMisVotos" class="panel-contenido">
             <h2>Mis votos </h2>
+            <div class="descripcion-proceso">
+                <h3>¿Qué se hace al descegar?</h3>
+                <ol>
+                    <li>El presidente ya firmó el voto cegado: <code>s' = (m')^d mod N</code>.</li>
+                    <li>El juez usa su factor secreto <i>r</i> para quitar la máscara: <code>s = s' · r⁻¹ mod N = m^d mod N</code>. El resultado es la firma normal del presidente sobre el voto.</li>
+                    <li>Se verifica con la llave pública del presidente que <code>s^e mod N == m</code>.</li>
+                </ol>
+                <p><b>Estados:</b> PENDIENTE DE FIRMA (el presidente no ha firmado), FIRMADO (listo para descegar), DESCEGADO (firma verificada). <b>Se usa:</b> RSA de 3072 bits, el factor <i>r</i> y la llave pública del presidente (tabla LLAVES_RSA).</p>
+            </div>
             <table class="tabla-datos">
                 <thead>
                     <tr>
@@ -33,6 +42,7 @@
                 <tbody id="tablaVotos"></tbody>
             </table>
             <p id="mensajeDescegar" style="font-weight: bold;"></p>
+            <pre id="detalleDescegar" class="bloque-resultados" style="display: none; white-space: pre-wrap; word-break: break-all;"></pre>
         </section>
     </main>
 
@@ -109,7 +119,21 @@
                     boton.className = 'btn-accion btn-naranja';
                     boton.addEventListener('click', async () => {
                         const respuesta = await fetch('/api/chaum/descegar/' + voto.actaId + '?usuarioId=' + sesion.id, { method: 'POST' });
-                        document.getElementById('mensajeDescegar').textContent = (await respuesta.json()).mensaje;
+                        const r = await respuesta.json();
+                        document.getElementById('mensajeDescegar').textContent = r.mensaje;
+                        if (respuesta.ok) {
+                            const detalle = document.getElementById('detalleDescegar');
+                            detalle.textContent =
+                                'DESCEGADO Y VERIFICACIÓN DE LA FIRMA\n' +
+                                '--------------------------------------------------------------\n' +
+                                'Acta:                        ' + r.actaId + '\n' +
+                                'Voto original m:             ' + r.mensajeOriginal + '\n' +
+                                "Firma ciega del presidente:  " + r.firmaCiega + '\n' +
+                                "Operación:                   s = s' · r^-1 mod N\n" +
+                                'Firma descegada s:           ' + r.firmaDescegada + '\n' +
+                                'Verificación:                s^e mod N == m  ->  ' + (r.valida ? 'VALIDA' : 'INVALIDA');
+                            detalle.style.display = 'block';
+                        }
                         cargarVotos();
                     });
                     celdaAccion.appendChild(boton);

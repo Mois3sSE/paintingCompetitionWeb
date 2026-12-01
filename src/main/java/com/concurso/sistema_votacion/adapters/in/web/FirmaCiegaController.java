@@ -104,7 +104,15 @@ public class FirmaCiegaController {
 				ps.setString(2, Base64.getEncoder().encodeToString(votoCegado));
 				ps.executeUpdate();
 			}
-			return ResponseEntity.ok(Map.of("mensaje", "Voto cegado y enviado al presidente (acta " + actaId + ")."));
+			Map<String, Object> respuesta = new LinkedHashMap<>();
+			respuesta.put("mensaje", "Voto cegado y enviado al presidente (acta " + actaId + ").");
+			respuesta.put("actaId", actaId);
+			respuesta.put("mensajeOriginal", new String(mensajeVoto(juezId, obraId, estrellas), StandardCharsets.UTF_8));
+			respuesta.put("bitsModulo", pubPresidente.getModulus().bitLength());
+			respuesta.put("exponentePublico", pubPresidente.getPublicExponent().toString());
+			respuesta.put("votoCegado", resumir(Base64.getEncoder().encodeToString(votoCegado)));
+			respuesta.put("rutaFactorR", DIR_FACTORES.resolve("acta_" + actaId + "_r.txt").toString());
+			return ResponseEntity.ok(respuesta);
 		} catch (Exception e) {
 			return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(Map.of("mensaje", "Error en el servidor: " + e.getMessage()));
 		}
@@ -135,17 +143,41 @@ public class FirmaCiegaController {
 			RSAPrivateKey privPresidente = (RSAPrivateKey) KeyFactory.getInstance("RSA")
 					.generatePrivate(new PKCS8EncodedKeySpec(Base64.getDecoder().decode(pem)));
 
+			// Cada voto solo se firma una vez: se rechaza si alguna acta ya tiene firma ciega
+			List<Integer> yaFirmadas = new ArrayList<>();
+			for (int actaId : actas) {
+				if (!consultar(conn, "SELECT firma_ciega_presidente_b64 FROM ARTEFACTOS_CHAUM WHERE acta_id = ?", actaId).isEmpty()) {
+					yaFirmadas.add(actaId);
+				}
+			}
+			if (!yaFirmadas.isEmpty()) {
+				return ResponseEntity.badRequest().body(Map.of("mensaje",
+						"Estos votos ya fueron firmados y no se pueden firmar otra vez (actas " + yaFirmadas + ")."));
+			}
+
+			List<Map<String, Object>> detalles = new ArrayList<>();
 			for (int actaId : actas) {
 				byte[] votoCegado = Base64.getDecoder().decode(consultar(conn, "SELECT voto_cegado_b64 FROM ARTEFACTOS_CHAUM WHERE acta_id = ?", actaId));
 				// Firma ciega: s' = (m')^d mod N
 				byte[] firmaCiega = anonimatoRSAPort.firmarCegadoRSA(votoCegado, privPresidente);
-				try (PreparedStatement ps = conn.prepareStatement("UPDATE ARTEFACTOS_CHAUM SET firma_ciega_presidente_b64 = ? WHERE acta_id = ?")) {
+				// Solo se guarda si el voto todavía no tiene firma (evita firmar dos veces al mismo tiempo)
+				try (PreparedStatement ps = conn.prepareStatement(
+						"UPDATE ARTEFACTOS_CHAUM SET firma_ciega_presidente_b64 = ? WHERE acta_id = ? AND firma_ciega_presidente_b64 = ''")) {
 					ps.setString(1, Base64.getEncoder().encodeToString(firmaCiega));
 					ps.setInt(2, actaId);
-					ps.executeUpdate();
+					if (ps.executeUpdate() == 0) {
+						continue;
+					}
 				}
+				detalles.add(Map.of(
+						"actaId", actaId,
+						"votoCegado", resumir(Base64.getEncoder().encodeToString(votoCegado)),
+						"firmaCiega", resumir(Base64.getEncoder().encodeToString(firmaCiega))));
 			}
-			return ResponseEntity.ok(Map.of("mensaje", "Se firmaron a ciegas " + actas.size() + " voto(s)."));
+			return ResponseEntity.ok(Map.of(
+					"mensaje", "Se firmaron a ciegas " + actas.size() + " voto(s).",
+					"bitsModulo", privPresidente.getModulus().bitLength(),
+					"detalles", detalles));
 		} catch (Exception e) {
 			return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(Map.of("mensaje", "Error al firmar: " + e.getMessage()));
 		}
@@ -171,9 +203,13 @@ public class FirmaCiegaController {
 				ps.setInt(2, actaId);
 				ps.executeUpdate();
 			}
-			return ResponseEntity.ok(Map.of("valida", valida, "mensaje", valida
-					? "Firma descegada VALIDA: s^e mod N == m"
-					: "[ALERTA] Firma descegada INVALIDA"));
+			return ResponseEntity.ok(Map.of(
+					"valida", valida,
+					"mensaje", valida ? "Firma descegada VALIDA: s^e mod N == m" : "[ALERTA] Firma descegada INVALIDA",
+					"actaId", actaId,
+					"mensajeOriginal", new String((byte[]) acta.get("mensaje"), StandardCharsets.UTF_8),
+					"firmaCiega", resumir((String) acta.get("firmaCiega")),
+					"firmaDescegada", resumir(Base64.getEncoder().encodeToString(firma))));
 		} catch (Exception e) {
 			return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(Map.of("mensaje", "Error al descegar: " + e.getMessage()));
 		}
@@ -231,6 +267,11 @@ public class FirmaCiegaController {
 		}
 	}
 
+	// Muestra solo el inicio y el final de un valor largo en Base64
+	private String resumir(String b64) {
+		return b64.length() <= 60 ? b64 : b64.substring(0, 40) + "..." + b64.substring(b64.length() - 12);
+	}
+
 	// m = "JUEZ:<id>|OBRA:<id>|ESTRELLAS:<n>" (lo que el presidente firma sin ver)
 	private byte[] mensajeVoto(int juezId, int obraId, int estrellas) {
 		return ("JUEZ:" + juezId + "|OBRA:" + obraId + "|ESTRELLAS:" + estrellas).getBytes(StandardCharsets.UTF_8);
@@ -239,7 +280,7 @@ public class FirmaCiegaController {
 	private ResponseEntity<?> listarActas(String filtro, boolean mostrarEstrellas) {
 		try (Connection conn = DriverManager.getConnection(dbUrl);
 				PreparedStatement ps = conn.prepareStatement(
-						"SELECT a.id, o.titulo, u.nombre_usuario, a.estrellas, c.voto_cegado_b64, c.firma_ciega_presidente_b64, c.firma_descegada_b64 " +
+						"SELECT a.id, a.obra_id, o.titulo, u.nombre_usuario, a.estrellas, c.voto_cegado_b64, c.firma_ciega_presidente_b64, c.firma_descegada_b64 " +
 						"FROM ACTAS_EVALUACION a JOIN OBRAS o ON o.id = a.obra_id JOIN USUARIOS u ON u.id = a.juez_id " +
 						"JOIN ARTEFACTOS_CHAUM c ON c.acta_id = a.id " + filtro + " ORDER BY a.id");
 				ResultSet rs = ps.executeQuery()) {
@@ -247,6 +288,7 @@ public class FirmaCiegaController {
 			while (rs.next()) {
 				Map<String, Object> acta = new LinkedHashMap<>();
 				acta.put("actaId", rs.getInt("id"));
+				acta.put("obraId", rs.getInt("obra_id"));
 				acta.put("obra", rs.getString("titulo"));
 				acta.put("juez", rs.getString("nombre_usuario"));
 				acta.put("estrellas", mostrarEstrellas ? rs.getInt("estrellas") : "oculto");
